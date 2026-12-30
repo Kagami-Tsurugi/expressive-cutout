@@ -553,4 +553,8 @@
     <string name="gesture_action_expand">Expandir</string>
     <string name="gesture_action_expand_desc">Expandir hasta ocupar el recorte ampliado</string>
     <string name="gesture_action_shrink">Encoger</string>
+    <string name="gesture_action_shrink_desc">Volver al recorte normal</string>
+    <string name="gesture_action_open_app">Abrir aplicación</string>
+    <string name="gesture_action_open_app_desc">Abre la aplicación que lo ha enviado</string>
+    <string name="gesture_action_dismiss">Descartar</string>
 </resources>
