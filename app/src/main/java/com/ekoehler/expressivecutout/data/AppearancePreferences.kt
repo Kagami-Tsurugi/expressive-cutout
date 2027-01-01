@@ -31,6 +31,8 @@ private val Context.appearanceDataStore: DataStore<Preferences> by preferencesDa
  * radii round the sliding island itself, and a null one follows the expanded cutout's own corner.
  */
 data class AppearanceSettings(
+    val islandStyle: IslandStyle = DEFAULT_ISLAND_STYLE,
+    val samsungAlwaysShowSideArcs: Boolean = DEFAULT_SAMSUNG_ALWAYS_SHOW_SIDE_ARCS,
     val shadowEnabled: Boolean = DEFAULT_SHADOW_ENABLED,
     val strokeEnabled: Boolean = DEFAULT_STROKE_ENABLED,
     val strokeWidthDp: Int = DEFAULT_STROKE_WIDTH_DP,
@@ -47,6 +49,7 @@ data class AppearanceSettings(
     val showTimestamp: Boolean = DEFAULT_SHOW_TIMESTAMP,
     val showFullNotificationText: Boolean = DEFAULT_SHOW_FULL_NOTIFICATION_TEXT,
     val preferDynamicIconColor: Boolean = DEFAULT_PREFER_DYNAMIC_ICON_COLOR,
+    val progressBarIcon: ProgressBarIcon = DEFAULT_PROGRESS_BAR_ICON,
     val backgroundNormal: CutoutFill = DEFAULT_BACKGROUND_FILL,
     val backgroundExpanded: CutoutFill = DEFAULT_BACKGROUND_FILL,
     val sendButtonColor: CutoutColor? = DEFAULT_SEND_BUTTON_COLOR,
@@ -69,6 +72,8 @@ data class AppearanceSettings(
     val dismissCornerBottomRightDp: Int? = null,
 ) {
     companion object {
+        val DEFAULT_ISLAND_STYLE = IslandStyle.STANDARD
+        const val DEFAULT_SAMSUNG_ALWAYS_SHOW_SIDE_ARCS = false
         const val DEFAULT_SHADOW_ENABLED = true
         const val DEFAULT_STROKE_ENABLED = false
         const val DEFAULT_STROKE_WIDTH_DP = 2
@@ -79,6 +84,7 @@ data class AppearanceSettings(
         const val DEFAULT_SHOW_TIMESTAMP = true
         const val DEFAULT_SHOW_FULL_NOTIFICATION_TEXT = true
         const val DEFAULT_PREFER_DYNAMIC_ICON_COLOR = false
+        val DEFAULT_PROGRESS_BAR_ICON = ProgressBarIcon.NOTIFICATION
 
         /** Match the pill's historical look: near-black fill, white stroke. */
         val DEFAULT_BACKGROUND_FILL: CutoutFill = CutoutFill.Solid(ColorSpec.Fixed(0xFF0A0A0A))
@@ -124,6 +130,10 @@ class AppearancePreferences(private val context: Context) : JsonSerializable {
 
     val settings: Flow<AppearanceSettings> = context.appearanceDataStore.data.map { prefs ->
         AppearanceSettings(
+            islandStyle = IslandStyle.deserialize(prefs[ISLAND_STYLE])
+                ?: AppearanceSettings.DEFAULT_ISLAND_STYLE,
+            samsungAlwaysShowSideArcs = prefs[SAMSUNG_ALWAYS_SHOW_SIDE_ARCS]
+                ?: AppearanceSettings.DEFAULT_SAMSUNG_ALWAYS_SHOW_SIDE_ARCS,
             shadowEnabled = prefs[SHADOW_ENABLED] ?: AppearanceSettings.DEFAULT_SHADOW_ENABLED,
             strokeEnabled = prefs[STROKE_ENABLED] ?: AppearanceSettings.DEFAULT_STROKE_ENABLED,
             strokeWidthDp = (prefs[STROKE_WIDTH] ?: AppearanceSettings.DEFAULT_STROKE_WIDTH_DP)
@@ -141,6 +151,9 @@ class AppearancePreferences(private val context: Context) : JsonSerializable {
             showTimestamp = prefs[SHOW_TIMESTAMP] ?: AppearanceSettings.DEFAULT_SHOW_TIMESTAMP,
             showFullNotificationText = prefs[SHOW_FULL_NOTIFICATION_TEXT] ?: AppearanceSettings.DEFAULT_SHOW_FULL_NOTIFICATION_TEXT,
             preferDynamicIconColor = prefs[PREFER_DYNAMIC_ICON_COLOR] ?: AppearanceSettings.DEFAULT_PREFER_DYNAMIC_ICON_COLOR,
+            progressBarIcon = ProgressBarIcon.entries.firstOrNull {
+                it.name == prefs[PROGRESS_BAR_ICON]
+            } ?: AppearanceSettings.DEFAULT_PROGRESS_BAR_ICON,
             // Fall back to the legacy single background colour so existing installs migrate into
             // both states, then to the built-in default.
             backgroundNormal = CutoutFill.deserialize(prefs[BACKGROUND_NORMAL] ?: prefs[BACKGROUND_COLOR])
@@ -179,6 +192,8 @@ class AppearancePreferences(private val context: Context) : JsonSerializable {
     override suspend fun toJson(): String {
         val s = settings.first()
         return JSONObject().apply {
+            put("islandStyle", s.islandStyle.name)
+            put("samsungAlwaysShowSideArcs", s.samsungAlwaysShowSideArcs)
             put("shadowEnabled", s.shadowEnabled)
             put("strokeEnabled", s.strokeEnabled)
             put("strokeWidthDp", s.strokeWidthDp)
@@ -195,6 +210,7 @@ class AppearancePreferences(private val context: Context) : JsonSerializable {
             put("showTimestamp", s.showTimestamp)
             put("showFullNotificationText", s.showFullNotificationText)
             put("preferDynamicIconColor", s.preferDynamicIconColor)
+            put("progressBarIcon", s.progressBarIcon.name)
             put("backgroundNormal", s.backgroundNormal.serialize())
             put("backgroundExpanded", s.backgroundExpanded.serialize())
             put("sendButtonColor", s.sendButtonColor?.serialize() ?: JSONObject.NULL)
@@ -226,11 +242,25 @@ class AppearancePreferences(private val context: Context) : JsonSerializable {
     override suspend fun fromJson(json: String) {
         val obj = JSONObject(json)
         context.appearanceDataStore.edit {
-            if (obj.has("shadowEnabled")) it[SHADOW_ENABLED] = obj.getBoolean("shadowEnabled")
-            if (obj.has("strokeEnabled")) it[STROKE_ENABLED] = obj.getBoolean("strokeEnabled")
-            if (obj.has("strokeWidthDp")) it[STROKE_WIDTH] = obj.getInt("strokeWidthDp")
-                .coerceIn(AppearanceSettings.MIN_STROKE_WIDTH_DP, AppearanceSettings.MAX_STROKE_WIDTH_DP)
-            if (obj.has("strokeOpacity")) it[STROKE_OPACITY] = obj.getDouble("strokeOpacity").toFloat().coerceIn(0f, 1f)
+            if (obj.has("islandStyle")) {
+                IslandStyle.deserialize(obj.optString("islandStyle"))?.let { style -> it[ISLAND_STYLE] = style.name }
+            }
+            if (obj.has("samsungAlwaysShowSideArcs")) {
+                it[SAMSUNG_ALWAYS_SHOW_SIDE_ARCS] = obj.getBoolean("samsungAlwaysShowSideArcs")
+            }
+            if (obj.has("shadowEnabled")) {
+                it[SHADOW_ENABLED] = obj.getBoolean("shadowEnabled")
+            }
+            if (obj.has("strokeEnabled")) {
+                it[STROKE_ENABLED] = obj.getBoolean("strokeEnabled")
+            }
+            if (obj.has("strokeWidthDp")) {
+                it[STROKE_WIDTH] = obj.getInt("strokeWidthDp")
+                    .coerceIn(AppearanceSettings.MIN_STROKE_WIDTH_DP, AppearanceSettings.MAX_STROKE_WIDTH_DP)
+            }
+            if (obj.has("strokeOpacity")) {
+                it[STROKE_OPACITY] = obj.getDouble("strokeOpacity").toFloat().coerceIn(0f, 1f)
+            }
             if (obj.has("strokeColor") && !obj.isNull("strokeColor")) {
                 CutoutColor.deserialize(obj.optString("strokeColor"))?.let { c -> it[STROKE_COLOR] = c.serialize() }
             }
@@ -241,10 +271,22 @@ class AppearancePreferences(private val context: Context) : JsonSerializable {
             it.applyNullableColor(obj, "timestampColor", TIMESTAMP_COLOR)
             it.applyNullableColor(obj, "titleColor", TITLE_COLOR)
             it.applyNullableColor(obj, "progressBarColor", PROGRESS_BAR_COLOR)
-            if (obj.has("showSourceAppName")) it[SHOW_SOURCE_APP_NAME] = obj.getBoolean("showSourceAppName")
-            if (obj.has("showTimestamp")) it[SHOW_TIMESTAMP] = obj.getBoolean("showTimestamp")
-            if (obj.has("showFullNotificationText")) it[SHOW_FULL_NOTIFICATION_TEXT] = obj.getBoolean("showFullNotificationText")
-            if (obj.has("preferDynamicIconColor")) it[PREFER_DYNAMIC_ICON_COLOR] = obj.getBoolean("preferDynamicIconColor")
+            if (obj.has("showSourceAppName")) {
+                it[SHOW_SOURCE_APP_NAME] = obj.getBoolean("showSourceAppName")
+            }
+            if (obj.has("showTimestamp")) {
+                it[SHOW_TIMESTAMP] = obj.getBoolean("showTimestamp")
+            }
+            if (obj.has("showFullNotificationText")) {
+                it[SHOW_FULL_NOTIFICATION_TEXT] = obj.getBoolean("showFullNotificationText")
+            }
+            if (obj.has("preferDynamicIconColor")) {
+                it[PREFER_DYNAMIC_ICON_COLOR] = obj.getBoolean("preferDynamicIconColor")
+            }
+            if (obj.has("progressBarIcon")) {
+                ProgressBarIcon.entries.firstOrNull { icon -> icon.name == obj.optString("progressBarIcon") }
+                    ?.let { icon -> it[PROGRESS_BAR_ICON] = icon.name }
+            }
             if (obj.has("backgroundNormal") && !obj.isNull("backgroundNormal")) {
                 CutoutFill.deserialize(obj.optString("backgroundNormal"))?.let { f -> it[BACKGROUND_NORMAL] = f.serialize() }
             }
@@ -257,15 +299,19 @@ class AppearancePreferences(private val context: Context) : JsonSerializable {
             if (obj.has("actionButtonStyle")) {
                 ActionButtonStyle.deserialize(obj.optString("actionButtonStyle"))?.let { s -> it[ACTION_BUTTON_STYLE] = s.name }
             }
-            if (obj.has("actionButtonHeightDp")) it[ACTION_BUTTON_HEIGHT] = obj.getInt("actionButtonHeightDp")
-                .coerceIn(AppearanceSettings.MIN_ACTION_BUTTON_HEIGHT_DP, AppearanceSettings.MAX_ACTION_BUTTON_HEIGHT_DP)
+            if (obj.has("actionButtonHeightDp")) {
+                it[ACTION_BUTTON_HEIGHT] = obj.getInt("actionButtonHeightDp")
+                    .coerceIn(AppearanceSettings.MIN_ACTION_BUTTON_HEIGHT_DP, AppearanceSettings.MAX_ACTION_BUTTON_HEIGHT_DP)
+            }
             if (obj.has("actionButtonAlignment")) {
                 ActionButtonAlignment.deserialize(obj.optString("actionButtonAlignment"))?.let { a -> it[ACTION_BUTTON_ALIGNMENT] = a.name }
             }
             if (obj.has("replyInputStyle")) {
                 ReplyInputStyle.deserialize(obj.optString("replyInputStyle"))?.let { s -> it[REPLY_INPUT_STYLE] = s.name }
             }
-            if (obj.has("cancelButtonOnLeft")) it[CANCEL_ON_LEFT] = obj.getBoolean("cancelButtonOnLeft")
+            if (obj.has("cancelButtonOnLeft")) {
+                it[CANCEL_ON_LEFT] = obj.getBoolean("cancelButtonOnLeft")
+            }
             if (obj.has("sentAlignment")) {
                 SentAlignment.deserialize(obj.optString("sentAlignment"))?.let { a -> it[SENT_ALIGNMENT] = a.name }
             }
@@ -276,11 +322,17 @@ class AppearancePreferences(private val context: Context) : JsonSerializable {
                 PageTransitionStyle.entries.firstOrNull { it.name == obj.optString("pageTransitionStyle") }
                     ?.let { style -> it[PAGE_TRANSITION_STYLE] = style.name }
             }
-            if (obj.has("windowDismiss")) it[WINDOW_DISMISS] = obj.getBoolean("windowDismiss")
+            if (obj.has("windowDismiss")) {
+                it[WINDOW_DISMISS] = obj.getBoolean("windowDismiss")
+            }
             if (obj.has("dismissIcon")) {
                 val raw = if (obj.isNull("dismissIcon")) null else obj.optString("dismissIcon")
                 val icon = raw?.let { s -> IconSource.decode(s) }
-                if (icon == null) it.remove(DISMISS_ICON) else it[DISMISS_ICON] = icon.encode()
+                if (icon == null) {
+                    it.remove(DISMISS_ICON)
+                } else {
+                    it[DISMISS_ICON] = icon.encode()
+                }
             }
             it.applyNullableColor(obj, "dismissIconColor", DISMISS_ICON_COLOR)
             it.applyNullableColor(obj, "dismissBackdropColor", DISMISS_BACKDROP_COLOR)
@@ -297,10 +349,16 @@ class AppearancePreferences(private val context: Context) : JsonSerializable {
         field: String,
         key: Preferences.Key<String>,
     ) {
-        if (!obj.has(field)) return
+        if (!obj.has(field)) {
+            return
+        }
         val raw = if (obj.isNull(field)) null else obj.optString(field)
         val color = CutoutColor.deserialize(raw)
-        if (color == null) remove(key) else this[key] = color.serialize()
+        if (color == null) {
+            remove(key)
+        } else {
+            this[key] = color.serialize()
+        }
     }
 
     /** Sets [key] from a nullable corner field: a JSON null (or missing radius) clears the override. */
@@ -309,8 +367,18 @@ class AppearancePreferences(private val context: Context) : JsonSerializable {
         field: String,
         key: Preferences.Key<Int>,
     ) {
-        if (!obj.has(field)) return
+        if (!obj.has(field)) {
+            return
+        }
         if (obj.isNull(field)) remove(key) else this[key] = obj.getInt(field).coerceIn(CORNER_RANGE)
+    }
+
+    suspend fun setIslandStyle(style: IslandStyle) = context.appearanceDataStore.edit {
+        it[ISLAND_STYLE] = style.name
+    }
+
+    suspend fun setSamsungAlwaysShowSideArcs(enabled: Boolean) = context.appearanceDataStore.edit {
+        it[SAMSUNG_ALWAYS_SHOW_SIDE_ARCS] = enabled
     }
 
     suspend fun setShadowEnabled(enabled: Boolean) = context.appearanceDataStore.edit {
@@ -342,7 +410,11 @@ class AppearancePreferences(private val context: Context) : JsonSerializable {
 
     /** A null [color] clears the override, restoring automatic contrast-based text color. */
     suspend fun setTextColor(color: CutoutColor?) = context.appearanceDataStore.edit {
-        if (color == null) it.remove(TEXT_COLOR) else it[TEXT_COLOR] = color.serialize()
+        if (color == null) {
+            it.remove(TEXT_COLOR)
+        } else {
+            it[TEXT_COLOR] = color.serialize()
+        }
     }
 
     /** A null [color] clears the override, restoring the automatic badge container colour. */
@@ -366,7 +438,11 @@ class AppearancePreferences(private val context: Context) : JsonSerializable {
     /** Stores [color] under [key], or removes the key when [color] is null. */
     private suspend fun writeNullableColor(key: Preferences.Key<String>, color: CutoutColor?) {
         context.appearanceDataStore.edit {
-            if (color == null) it.remove(key) else it[key] = color.serialize()
+            if (color == null) {
+                it.remove(key)
+            } else {
+                it[key] = color.serialize()
+            }
         }
     }
 
@@ -386,6 +462,10 @@ class AppearancePreferences(private val context: Context) : JsonSerializable {
         it[PREFER_DYNAMIC_ICON_COLOR] = enabled
     }
 
+    suspend fun setProgressBarIcon(icon: ProgressBarIcon) = context.appearanceDataStore.edit {
+        it[PROGRESS_BAR_ICON] = icon.name
+    }
+
     suspend fun setBackgroundNormal(fill: CutoutFill) = context.appearanceDataStore.edit {
         it[BACKGROUND_NORMAL] = fill.serialize()
     }
@@ -396,12 +476,20 @@ class AppearancePreferences(private val context: Context) : JsonSerializable {
 
     /** A null [color] clears the override, restoring the accent-following default. */
     suspend fun setSendButtonColor(color: CutoutColor?) = context.appearanceDataStore.edit {
-        if (color == null) it.remove(SEND_BUTTON_COLOR) else it[SEND_BUTTON_COLOR] = color.serialize()
+        if (color == null) {
+            it.remove(SEND_BUTTON_COLOR)
+        } else {
+            it[SEND_BUTTON_COLOR] = color.serialize()
+        }
     }
 
     /** A null [color] clears the override, restoring the neutral default. */
     suspend fun setCancelButtonColor(color: CutoutColor?) = context.appearanceDataStore.edit {
-        if (color == null) it.remove(CANCEL_BUTTON_COLOR) else it[CANCEL_BUTTON_COLOR] = color.serialize()
+        if (color == null) {
+            it.remove(CANCEL_BUTTON_COLOR)
+        } else {
+            it[CANCEL_BUTTON_COLOR] = color.serialize()
+        }
     }
 
     suspend fun setActionButtonStyle(style: ActionButtonStyle) = context.appearanceDataStore.edit {
@@ -410,7 +498,11 @@ class AppearancePreferences(private val context: Context) : JsonSerializable {
 
     /** A null [color] clears the override, restoring the accent-following default. */
     suspend fun setActionButtonColor(color: CutoutColor?) = context.appearanceDataStore.edit {
-        if (color == null) it.remove(ACTION_BUTTON_COLOR) else it[ACTION_BUTTON_COLOR] = color.serialize()
+        if (color == null) {
+            it.remove(ACTION_BUTTON_COLOR)
+        } else {
+            it[ACTION_BUTTON_COLOR] = color.serialize()
+        }
     }
 
     /**
@@ -461,12 +553,20 @@ class AppearancePreferences(private val context: Context) : JsonSerializable {
 
     /** A null [color] clears the override, restoring automatic contrast against the backdrop. */
     suspend fun setDismissIconColor(color: CutoutColor?) = context.appearanceDataStore.edit {
-        if (color == null) it.remove(DISMISS_ICON_COLOR) else it[DISMISS_ICON_COLOR] = color.serialize()
+        if (color == null) {
+            it.remove(DISMISS_ICON_COLOR)
+        } else {
+            it[DISMISS_ICON_COLOR] = color.serialize()
+        }
     }
 
     /** A null [color] clears the override, restoring the theme-driven default. */
     suspend fun setDismissBackdropColor(color: CutoutColor?) = context.appearanceDataStore.edit {
-        if (color == null) it.remove(DISMISS_BACKDROP_COLOR) else it[DISMISS_BACKDROP_COLOR] = color.serialize()
+        if (color == null) {
+            it.remove(DISMISS_BACKDROP_COLOR)
+        } else {
+            it[DISMISS_BACKDROP_COLOR] = color.serialize()
+        }
     }
 
     /** Rounds the sliding island's four corners, clamped to the range the sliders offer. */
@@ -490,6 +590,8 @@ class AppearancePreferences(private val context: Context) : JsonSerializable {
         /** The radii the corner sliders offer, shared by the store's clamping. */
         val CORNER_RANGE = IslandDimensions.MIN_CORNER_DP..IslandDimensions.MAX_CORNER_DP
 
+        val ISLAND_STYLE = stringPreferencesKey("island_style")
+        val SAMSUNG_ALWAYS_SHOW_SIDE_ARCS = booleanPreferencesKey("samsung_always_show_side_arcs")
         val SHADOW_ENABLED = booleanPreferencesKey("shadow_enabled")
         val STROKE_ENABLED = booleanPreferencesKey("stroke_enabled")
         val STROKE_WIDTH = intPreferencesKey("stroke_width_dp")
@@ -506,6 +608,7 @@ class AppearancePreferences(private val context: Context) : JsonSerializable {
         val SHOW_TIMESTAMP = booleanPreferencesKey("show_timestamp")
         val SHOW_FULL_NOTIFICATION_TEXT = booleanPreferencesKey("show_full_notification_text")
         val PREFER_DYNAMIC_ICON_COLOR = booleanPreferencesKey("prefer_dynamic_icon_color")
+        val PROGRESS_BAR_ICON = stringPreferencesKey("progress_bar_icon")
         /**
          * Legacy single-colour key, still read to migrate existing installs into the two new keys.
          */

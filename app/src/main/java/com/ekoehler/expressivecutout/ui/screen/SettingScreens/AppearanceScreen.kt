@@ -85,15 +85,20 @@ import com.ekoehler.expressivecutout.core.IslandPreviewBus
 import com.ekoehler.expressivecutout.data.AppearanceSettings
 import com.ekoehler.expressivecutout.data.CutoutColor
 import com.ekoehler.expressivecutout.data.DynamicRole
+import com.ekoehler.expressivecutout.data.IslandStyle
+import com.ekoehler.expressivecutout.data.ProgressBarIcon
 import com.ekoehler.expressivecutout.overlay.IslandEvent
 import com.ekoehler.expressivecutout.overlay.IslandIcon
 import com.ekoehler.expressivecutout.overlay.resolve
 import com.ekoehler.expressivecutout.ui.AppViewModel
 import com.ekoehler.expressivecutout.ui.components.ColorPickerCard
 import com.ekoehler.expressivecutout.ui.components.DEFAULT_PRESET_COLORS
+import com.ekoehler.expressivecutout.ui.components.IslandStylePicker
 import com.ekoehler.expressivecutout.ui.components.MaterialCard
 import com.ekoehler.expressivecutout.ui.components.NavigationCard
+import com.ekoehler.expressivecutout.ui.components.OptionSelectionCard
 import com.ekoehler.expressivecutout.ui.components.PageTitle
+import com.ekoehler.expressivecutout.ui.components.SelectableOption
 import com.ekoehler.expressivecutout.ui.components.groupedShape
 import kotlin.math.roundToInt
 
@@ -125,6 +130,41 @@ internal fun AppearanceScreen(
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         PageTitle(text = stringResource(R.string.appearance_section_title))
+        Spacer(modifier = Modifier.height(8.dp))
+
+        // Island appearance preset picker (Standard vs. Original Samsung Now Bar)
+        val isSamsungSelected = appearance.islandStyle == IslandStyle.SAMSUNG_NOW_BAR
+        MaterialCard(shape = groupedShape(isFirst = true, isLast = !isSamsungSelected)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = stringResource(R.string.appearance_island_style_title),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Text(
+                    text = stringResource(R.string.appearance_island_style_desc),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                IslandStylePicker(
+                    selected = appearance.islandStyle,
+                    onSelect = { style ->
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        viewModel.setIslandStyle(style)
+                    },
+                )
+            }
+        }
+
+        AnimatedVisibility(visible = isSamsungSelected) {
+            SettingsToggleCard(
+                shape = groupedShape(isLast = true),
+                title = stringResource(R.string.appearance_samsung_always_arcs_title),
+                description = stringResource(R.string.appearance_samsung_always_arcs_desc),
+                checked = appearance.samsungAlwaysShowSideArcs,
+                onCheckedChange = viewModel::setSamsungAlwaysShowSideArcs,
+            )
+        }
+
         Spacer(modifier = Modifier.height(8.dp))
 
         // Shadow toggle
@@ -208,6 +248,27 @@ internal fun AppearanceScreen(
             description = stringResource(R.string.appearance_prefer_dynamic_icon_color_desc),
             checked = appearance.preferDynamicIconColor,
             onCheckedChange = viewModel::setPreferDynamicIconColor,
+        )
+
+        // Progress bar icon selector
+        OptionSelectionCard(
+            title = stringResource(R.string.appearance_progress_bar_icon_title),
+            options = listOf(
+                SelectableOption(
+                    value = ProgressBarIcon.NOTIFICATION,
+                    title = stringResource(R.string.appearance_progress_bar_icon_notification),
+                    description = stringResource(R.string.appearance_progress_bar_icon_notification_desc),
+                ),
+                SelectableOption(
+                    value = ProgressBarIcon.APP,
+                    title = stringResource(R.string.appearance_progress_bar_icon_app),
+                    description = stringResource(R.string.appearance_progress_bar_icon_app_desc),
+                ),
+            ),
+            selectedValue = appearance.progressBarIcon,
+            onSelectionChange = viewModel::setProgressBarIcon,
+            isFirst = false,
+            isLast = false,
         )
 
         // Show timestamp toggle
@@ -489,7 +550,9 @@ private fun SaturationValueField(
     )
 
     fun report(x: Float, y: Float) {
-        if (boxSize.width == 0 || boxSize.height == 0) return
+        if (boxSize.width == 0 || boxSize.height == 0) {
+            return
+        }
         onChange(
             (x / boxSize.width).coerceIn(0f, 1f),
             1f - (y / boxSize.height).coerceIn(0f, 1f),
@@ -573,7 +636,9 @@ private fun HueBar(
     )
 
     fun report(x: Float) {
-        if (barSize.width == 0) return
+        if (barSize.width == 0) {
+            return
+        }
         onChange((x / barSize.width).coerceIn(0f, 1f) * 360f)
     }
 
@@ -632,6 +697,8 @@ private fun Color.toHexRgb(): String = "%06X".format(toArgb() and 0xFFFFFF)
 /** Parse a 6-digit "RRGGBB" hex string (with or without a leading '#') to an opaque colour. */
 private fun parseHexColor(input: String): Color? {
     val hex = input.trim().removePrefix("#")
-    if (hex.length != 6 || hex.any { it.digitToIntOrNull(16) == null }) return null
+    if (hex.length != 6 || hex.any { it.digitToIntOrNull(16) == null }) {
+        return null
+    }
     return Color(0xFF000000L or hex.toLong(16))
 }

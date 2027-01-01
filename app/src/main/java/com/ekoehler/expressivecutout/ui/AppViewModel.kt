@@ -22,7 +22,9 @@ import com.ekoehler.expressivecutout.data.AppPreferences
 import com.ekoehler.expressivecutout.data.AppearancePreferences
 import com.ekoehler.expressivecutout.data.AppearanceSettings
 import com.ekoehler.expressivecutout.data.ReplyInputStyle
+import com.ekoehler.expressivecutout.data.ProgressBarIcon
 import com.ekoehler.expressivecutout.data.SentAlignment
+import com.ekoehler.expressivecutout.data.BehaviourMode
 import com.ekoehler.expressivecutout.data.BehaviourPreferences
 import com.ekoehler.expressivecutout.data.BehaviourSettings
 import com.ekoehler.expressivecutout.data.CenterShortcut
@@ -48,6 +50,7 @@ import com.ekoehler.expressivecutout.system.ShizukuStatus
 import com.ekoehler.expressivecutout.data.ExpandedDesign
 import com.ekoehler.expressivecutout.data.IslandDimensions
 import com.ekoehler.expressivecutout.data.IslandLayout
+import com.ekoehler.expressivecutout.data.IslandStyle
 import com.ekoehler.expressivecutout.data.LanguagePreferences
 import com.ekoehler.expressivecutout.data.LayoutPreferences
 import com.ekoehler.expressivecutout.data.LockscreenRule
@@ -721,6 +724,26 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         behaviourPreferences.setHapticsOnPop(enabled)
     }
 
+    fun setBehaviourMode(mode: BehaviourMode) = viewModelScope.launch {
+        behaviourPreferences.setBehaviourMode(mode)
+    }
+
+    fun setAmapNavigationEnabled(enabled: Boolean) = viewModelScope.launch {
+        behaviourPreferences.setAmapNavigationEnabled(enabled)
+    }
+
+    fun setHideNavigationInForeground(enabled: Boolean) = viewModelScope.launch {
+        behaviourPreferences.setHideNavigationInForeground(enabled)
+    }
+
+    fun setAppleLongPressMs(ms: Int) = viewModelScope.launch {
+        behaviourPreferences.setAppleLongPressMs(ms)
+    }
+
+    fun setApplePrimaryDebounceMs(ms: Int) = viewModelScope.launch {
+        behaviourPreferences.setApplePrimaryDebounceMs(ms)
+    }
+
     fun setHideOnLockscreen(enabled: Boolean) = viewModelScope.launch {
         behaviourPreferences.setHideOnLockscreen(enabled)
     }
@@ -869,7 +892,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             val list = s.on(side)
             val from = list.indexOfFirst { it.id == id }
             val to = from + delta
-            if (to !in list.indices) return@update s
+            if (to !in list.indices) {
+                return@update s
+            }
             s.withSide(side, list.toMutableList().apply { add(to, removeAt(from)) })
         }
     }
@@ -878,7 +903,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun setSweWidgetSide(id: String, side: InfoSide) = viewModelScope.launch {
         emptyPillInfoPreferences.update { s ->
             val from = s.sideOf(id) ?: return@update s
-            if (from == side) return@update s
+            if (from == side) {
+                return@update s
+            }
             val widget = s.on(from).first { it.id == id }
             s.withSide(from, s.on(from).filterNot { it.id == id }).withSide(side, s.on(side) + widget)
         }
@@ -921,6 +948,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setSatellitePosition(position: SatellitePosition) = viewModelScope.launch {
         behaviourPreferences.setSatellitePosition(position)
+    }
+
+    fun setIslandStyle(style: IslandStyle) = viewModelScope.launch {
+        appearancePreferences.setIslandStyle(style)
+    }
+
+    fun setSamsungAlwaysShowSideArcs(enabled: Boolean) = viewModelScope.launch {
+        appearancePreferences.setSamsungAlwaysShowSideArcs(enabled)
     }
 
     fun setShadowEnabled(enabled: Boolean) = viewModelScope.launch {
@@ -1195,6 +1230,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setPreferDynamicIconColor(enabled: Boolean) = viewModelScope.launch {
         appearancePreferences.setPreferDynamicIconColor(enabled)
+    }
+
+    fun setProgressBarIcon(icon: ProgressBarIcon) = viewModelScope.launch {
+        appearancePreferences.setProgressBarIcon(icon)
     }
 
     fun setStrokeWidth(widthDp: Int) = viewModelScope.launch {
